@@ -235,7 +235,7 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
           </span>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pb-20 pr-20 lg:rounded-b-lg lg:pb-6">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pb-20 pr-[4.5rem] lg:rounded-b-lg lg:pb-6">
           <p className="text-base font-bold text-white drop-shadow">
             {video.authorName}
           </p>
@@ -243,14 +243,14 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
             {video.description}
           </p>
         </div>
-      </div>
 
-      {/* Nút tương tác — nằm trên section, không bị che */}
-      <div
-        data-action-btn
-        className="pointer-events-auto absolute right-3 bottom-28 z-50 flex flex-col lg:bottom-24"
-      >
-        <ActionButtons initialLikes={video.likesCount} />
+        {/* Nút Tim / Bình luận / Chia sẻ — trong khung video (TikTok) */}
+        <div
+          data-action-btn
+          className="pointer-events-auto absolute right-2 bottom-20 z-20 flex flex-col sm:right-3 sm:bottom-24"
+        >
+          <ActionButtons initialLikes={video.likesCount} />
+        </div>
       </div>
     </section>
   );
