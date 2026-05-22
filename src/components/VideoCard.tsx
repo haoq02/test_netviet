@@ -94,6 +94,8 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
 
     const onPointerDown = (e: PointerEvent) => {
       if (e.pointerType === "mouse") return;
+      if ((e.target as HTMLElement).closest("[data-action-btn]")) return;
+
       pointerRef.current = {
         id: e.pointerId,
         x: e.clientX,
@@ -133,26 +135,27 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
     };
 
     const onClick = (e: MouseEvent) => {
+      if (isActionButtonTarget(e.clientX, e.clientY)) return;
+
       if (isCoarsePointer()) {
         e.preventDefault();
         e.stopPropagation();
         return;
       }
       if (e.detail === 0) return;
-      if (isActionButtonTarget(e.clientX, e.clientY)) return;
       runToggle();
     };
 
     section.addEventListener("pointerdown", onPointerDown);
     section.addEventListener("pointerup", onPointerUp);
     section.addEventListener("pointercancel", onPointerCancel);
-    section.addEventListener("click", onClick, true);
+    section.addEventListener("click", onClick);
 
     return () => {
       section.removeEventListener("pointerdown", onPointerDown);
       section.removeEventListener("pointerup", onPointerUp);
       section.removeEventListener("pointercancel", onPointerCancel);
-      section.removeEventListener("click", onClick, true);
+      section.removeEventListener("click", onClick);
     };
   }, [runToggle]);
 
@@ -248,6 +251,8 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
         <div
           data-action-btn
           className="pointer-events-auto absolute right-2 bottom-20 z-20 flex flex-col sm:right-3 sm:bottom-24"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
         >
           <ActionButtons initialLikes={video.likesCount} />
         </div>

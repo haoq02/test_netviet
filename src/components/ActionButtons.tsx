@@ -32,6 +32,7 @@ export default function ActionButtons({ initialLikes }: ActionButtonsProps) {
     <div className="flex flex-col items-center gap-5">
       <button
         type="button"
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => {
           e.stopPropagation();
           toggleLike();
@@ -56,6 +57,7 @@ export default function ActionButtons({ initialLikes }: ActionButtonsProps) {
 
       <button
         type="button"
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         className="flex flex-col items-center gap-1 text-white transition-transform active:scale-90"
         aria-label="Bình luận"
@@ -68,6 +70,7 @@ export default function ActionButtons({ initialLikes }: ActionButtonsProps) {
 
       <button
         type="button"
+        onPointerDown={(e) => e.stopPropagation()}
         onClick={(e) => e.stopPropagation()}
         className="flex flex-col items-center gap-1 text-white transition-transform active:scale-90"
         aria-label="Chia sẻ"
