@@ -8,9 +8,7 @@
 |----------|------|
 | **Source code (GitHub)** | https://github.com/haoq02/test_netviet |
 | **Vercel** | https://test-nguyenmanhhao-568.vercel.app |
-| **Video demo (Google Drive)** | `https://drive.google.com/...` (quyền: *Anyone with the link*) |
-
-> Đặt tên project trên Vercel: **`Test-<TenBan>-<3SoCuoi>`** (ví dụ: `Test-NguyenVanA-123`).
+| **Video demo (Google Drive)** | https://drive.google.com/drive/folders/1qgh_QDgRnR9TJRGQEgBRkOBwCwymAjNQ?usp=sharing |
 
 ## Chạy local
 

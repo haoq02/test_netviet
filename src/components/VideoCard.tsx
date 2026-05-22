@@ -17,17 +17,15 @@ interface VideoCardProps {
 }
 
 const TAP_MOVE_THRESHOLD = 30;
-const TAP_DEBOUNCE_MS = 350;
-const PAUSE_COOLDOWN_MS = 700;
+/** Chỉ chặn observer auto-play ngay sau pause — không chặn tap của user */
+const PAUSE_COOLDOWN_MS = 200;
 
 export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
   const userPausedRef = useRef(false);
   const wasInViewRef = useRef(false);
-  const lastTapAtRef = useRef(0);
   const pauseCooldownUntilRef = useRef(0);
-  const suppressClickUntilRef = useRef(0);
   const pointerRef = useRef({
     id: -1,
     x: 0,
@@ -64,23 +62,18 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
   }, []);
 
   const runToggle = useCallback(() => {
-    const now = Date.now();
-    if (now - lastTapAtRef.current < TAP_DEBOUNCE_MS) return;
-    lastTapAtRef.current = now;
-
     if (userPausedRef.current) {
       userPausedRef.current = false;
+      pauseCooldownUntilRef.current = 0;
+      setIsPlaying(true);
       void play();
     } else {
       userPausedRef.current = true;
       pauseCooldownUntilRef.current = Date.now() + PAUSE_COOLDOWN_MS;
       pause();
-      requestAnimationFrame(() => {
-        if (userPausedRef.current) videoRef.current?.pause();
-      });
     }
     setShowPlayIcon(true);
-    setTimeout(() => setShowPlayIcon(false), 450);
+    setTimeout(() => setShowPlayIcon(false), 280);
   }, [play, pause]);
 
   const isActionButtonTarget = (x: number, y: number) => {
@@ -130,7 +123,6 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
       if (dx > TAP_MOVE_THRESHOLD || dy > TAP_MOVE_THRESHOLD) return;
       if (isActionButtonTarget(e.clientX, e.clientY)) return;
 
-      suppressClickUntilRef.current = Date.now() + 500;
       runToggle();
     };
 
@@ -142,10 +134,8 @@ export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
 
     const onClick = (e: MouseEvent) => {
       if (isCoarsePointer()) {
-        if (Date.now() < suppressClickUntilRef.current) {
-          e.preventDefault();
-          e.stopPropagation();
-        }
+        e.preventDefault();
+        e.stopPropagation();
         return;
       }
       if (e.detail === 0) return;
