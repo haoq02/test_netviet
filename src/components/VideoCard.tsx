@@ -1,30 +1,42 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import { Play } from "lucide-react";
 import type { VideoItem } from "@/types/video";
 import ActionButtons from "./ActionButtons";
 
 interface VideoCardProps {
   video: VideoItem;
+  scrollRootRef?: RefObject<HTMLDivElement | null>;
 }
 
-export default function VideoCard({ video }: VideoCardProps) {
+const TAP_MOVE_THRESHOLD = 30;
+const TAP_DEBOUNCE_MS = 350;
+const PAUSE_COOLDOWN_MS = 700;
+
+export default function VideoCard({ video, scrollRootRef }: VideoCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const userPausedRef = useRef(false);
+  const wasInViewRef = useRef(false);
+  const lastTapAtRef = useRef(0);
+  const pauseCooldownUntilRef = useRef(0);
+  const suppressClickUntilRef = useRef(0);
+  const pointerRef = useRef({
+    id: -1,
+    x: 0,
+    y: 0,
+    tracking: false,
+  });
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [showPlayIcon, setShowPlayIcon] = useState(false);
-
-  const play = useCallback(async () => {
-    const el = videoRef.current;
-    if (!el) return;
-    try {
-      await el.play();
-      setIsPlaying(true);
-    } catch {
-      setIsPlaying(false);
-    }
-  }, []);
 
   const pause = useCallback(() => {
     const el = videoRef.current;
@@ -33,108 +45,198 @@ export default function VideoCard({ video }: VideoCardProps) {
     setIsPlaying(false);
   }, []);
 
-  const togglePlayPause = useCallback(() => {
+  const play = useCallback(async () => {
+    if (userPausedRef.current) return;
+    if (Date.now() < pauseCooldownUntilRef.current) return;
     const el = videoRef.current;
     if (!el) return;
-    if (el.paused) {
-      void play();
-      setShowPlayIcon(true);
-      setTimeout(() => setShowPlayIcon(false), 400);
-    } else {
-      pause();
-      setShowPlayIcon(true);
-      setTimeout(() => setShowPlayIcon(false), 400);
+    try {
+      await el.play();
+      if (userPausedRef.current) {
+        el.pause();
+        setIsPlaying(false);
+        return;
+      }
+      setIsPlaying(true);
+    } catch {
+      setIsPlaying(false);
     }
+  }, []);
+
+  const runToggle = useCallback(() => {
+    const now = Date.now();
+    if (now - lastTapAtRef.current < TAP_DEBOUNCE_MS) return;
+    lastTapAtRef.current = now;
+
+    if (userPausedRef.current) {
+      userPausedRef.current = false;
+      void play();
+    } else {
+      userPausedRef.current = true;
+      pauseCooldownUntilRef.current = Date.now() + PAUSE_COOLDOWN_MS;
+      pause();
+      requestAnimationFrame(() => {
+        if (userPausedRef.current) videoRef.current?.pause();
+      });
+    }
+    setShowPlayIcon(true);
+    setTimeout(() => setShowPlayIcon(false), 450);
   }, [play, pause]);
 
-  /** Tap = play/pause; vuốt dọc = cuộn feed (không chặn scroll mobile) */
-  const handleTap = useCallback(
-    (clientY: number, clientX: number) => {
-      const target = document.elementFromPoint(clientX, clientY);
-      if (target?.closest("[data-action-btn]")) return;
-      togglePlayPause();
-    },
-    [togglePlayPause]
-  );
-
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
-
-  const onTouchStart = (e: React.TouchEvent) => {
-    const t = e.touches[0];
-    touchStartRef.current = { x: t.clientX, y: t.clientY };
+  const isActionButtonTarget = (x: number, y: number) => {
+    const el = document.elementFromPoint(x, y);
+    return Boolean(el?.closest("[data-action-btn]"));
   };
 
-  const onTouchEnd = (e: React.TouchEvent) => {
-    const start = touchStartRef.current;
-    const t = e.changedTouches[0];
-    touchStartRef.current = null;
-    if (!start || !t) return;
-    const dx = Math.abs(t.clientX - start.x);
-    const dy = Math.abs(t.clientY - start.y);
-    if (dx < 12 && dy < 12) {
-      handleTap(t.clientY, t.clientX);
-    }
-  };
+  /**
+   * Chrome Android: dùng Pointer Events + setPointerCapture.
+   * Chặn ghost click (touchend pause → click 300ms sau play lại).
+   */
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section) return;
+
+    const isCoarsePointer = () =>
+      window.matchMedia("(pointer: coarse)").matches;
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.pointerType === "mouse") return;
+      pointerRef.current = {
+        id: e.pointerId,
+        x: e.clientX,
+        y: e.clientY,
+        tracking: true,
+      };
+      try {
+        section.setPointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const p = pointerRef.current;
+      if (!p.tracking || e.pointerId !== p.id) return;
+      p.tracking = false;
+
+      try {
+        section.releasePointerCapture(e.pointerId);
+      } catch {
+        /* ignore */
+      }
+
+      const dx = Math.abs(e.clientX - p.x);
+      const dy = Math.abs(e.clientY - p.y);
+      if (dx > TAP_MOVE_THRESHOLD || dy > TAP_MOVE_THRESHOLD) return;
+      if (isActionButtonTarget(e.clientX, e.clientY)) return;
+
+      suppressClickUntilRef.current = Date.now() + 500;
+      runToggle();
+    };
+
+    const onPointerCancel = (e: PointerEvent) => {
+      if (e.pointerId === pointerRef.current.id) {
+        pointerRef.current.tracking = false;
+      }
+    };
+
+    const onClick = (e: MouseEvent) => {
+      if (isCoarsePointer()) {
+        if (Date.now() < suppressClickUntilRef.current) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+        return;
+      }
+      if (e.detail === 0) return;
+      if (isActionButtonTarget(e.clientX, e.clientY)) return;
+      runToggle();
+    };
+
+    section.addEventListener("pointerdown", onPointerDown);
+    section.addEventListener("pointerup", onPointerUp);
+    section.addEventListener("pointercancel", onPointerCancel);
+    section.addEventListener("click", onClick, true);
+
+    return () => {
+      section.removeEventListener("pointerdown", onPointerDown);
+      section.removeEventListener("pointerup", onPointerUp);
+      section.removeEventListener("pointercancel", onPointerCancel);
+      section.removeEventListener("click", onClick, true);
+    };
+  }, [runToggle]);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el) return;
+
+    const onPlay = () => {
+      if (userPausedRef.current) {
+        el.pause();
+        setIsPlaying(false);
+      }
+    };
+
+    el.addEventListener("play", onPlay);
+    return () => el.removeEventListener("play", onPlay);
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
-    const el = videoRef.current;
-    if (!section || !el) return;
+    if (!section) return;
+
+    const root = scrollRootRef?.current ?? null;
 
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-            void play();
+          const inView =
+            entry.isIntersecting && entry.intersectionRatio >= 0.5;
+
+          if (inView) {
+            if (
+              !wasInViewRef.current &&
+              !userPausedRef.current &&
+              Date.now() >= pauseCooldownUntilRef.current
+            ) {
+              void play();
+            }
+            wasInViewRef.current = true;
           } else {
+            wasInViewRef.current = false;
+            userPausedRef.current = false;
             pause();
           }
         });
       },
-      { threshold: [0, 0.6, 1] }
+      { root, threshold: [0, 0.5, 0.75] }
     );
 
     observer.observe(section);
     return () => observer.disconnect();
-  }, [play, pause]);
+  }, [play, pause, scrollRootRef]);
 
   return (
     <section
       ref={sectionRef}
-      className="video-snap-item relative flex h-[100dvh] w-full shrink-0 snap-start snap-always touch-pan-y items-center justify-center bg-black"
+      className="video-snap-item relative flex h-[100dvh] w-full shrink-0 snap-start snap-always cursor-pointer items-center justify-center bg-black"
+      style={{ touchAction: "manipulation" }}
     >
-      {/* Khung 9:16 — rộng:cao = 9:16, scale vừa màn hình */}
-      <div
-        className="video-frame-9-16 relative cursor-pointer overflow-hidden lg:rounded-xl"
-        onClick={(e) => {
-          if (e.detail === 0) return;
-          handleTap(e.clientY, e.clientX);
-        }}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            togglePlayPause();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label={isPlaying ? "Tạm dừng video" : "Phát video"}
-      >
+      <div className="video-frame-9-16 relative overflow-hidden lg:rounded-xl">
         <video
           ref={videoRef}
           src={video.videoUrl}
-          className="absolute inset-0 h-full w-full object-cover"
+          className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover"
           loop
           playsInline
           muted
           preload="metadata"
+          controls={false}
+          disablePictureInPicture
         />
 
-        {/* Play icon overlay khi pause / sau click */}
         <div
-          className={`pointer-events-none absolute inset-0 flex items-center justify-center transition-opacity duration-300 ${
+          className={`pointer-events-none absolute inset-0 z-[1] flex items-center justify-center transition-opacity duration-300 ${
             showPlayIcon && !isPlaying ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -143,7 +245,7 @@ export default function VideoCard({ video }: VideoCardProps) {
           </span>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pb-20 pr-20 lg:rounded-b-lg lg:pb-6">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/80 via-black/30 to-transparent p-4 pb-20 pr-20 lg:rounded-b-lg lg:pb-6">
           <p className="text-base font-bold text-white drop-shadow">
             {video.authorName}
           </p>
@@ -151,10 +253,14 @@ export default function VideoCard({ video }: VideoCardProps) {
             {video.description}
           </p>
         </div>
+      </div>
 
-        <div className="pointer-events-auto">
-          <ActionButtons initialLikes={video.likesCount} />
-        </div>
+      {/* Nút tương tác — nằm trên section, không bị che */}
+      <div
+        data-action-btn
+        className="pointer-events-auto absolute right-3 bottom-28 z-50 flex flex-col lg:bottom-24"
+      >
+        <ActionButtons initialLikes={video.likesCount} />
       </div>
     </section>
   );

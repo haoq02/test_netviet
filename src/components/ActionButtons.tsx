@@ -29,10 +29,7 @@ export default function ActionButtons({ initialLikes }: ActionButtonsProps) {
   const { liked, count: likesCount } = likeState;
 
   return (
-    <div
-      data-action-btn
-      className="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-5 lg:bottom-24"
-    >
+    <div className="flex flex-col items-center gap-5">
       <button
         type="button"
         onClick={(e) => {

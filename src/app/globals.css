@@ -60,5 +60,11 @@ body {
   height: auto;
   max-height: 100dvh;
   max-width: 100%;
-  touch-action: pan-y;
+  /* Không dùng pan-y ở đây — sẽ chặn tap pause trên mobile */
+  touch-action: manipulation;
+}
+
+/* manipulation: cho phép tap + cuộn; tránh pan-y chặn tap trên Chrome Android */
+.video-snap-item {
+  touch-action: manipulation;
 }

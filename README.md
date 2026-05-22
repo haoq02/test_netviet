@@ -7,7 +7,7 @@
 | Hạng mục | Link |
 |----------|------|
 | **Source code (GitHub)** | https://github.com/haoq02/test_netviet |
-| **Vercel** | `https://test-<TenBan>-<3SoCuoi>.vercel.app` |
+| **Vercel** | https://test-nguyenmanhhao-568.vercel.app |
 | **Video demo (Google Drive)** | `https://drive.google.com/...` (quyền: *Anyone with the link*) |
 
 > Đặt tên project trên Vercel: **`Test-<TenBan>-<3SoCuoi>`** (ví dụ: `Test-NguyenVanA-123`).
