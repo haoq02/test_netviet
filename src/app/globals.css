@@ -1,0 +1,64 @@
+@import "tailwindcss";
+
+:root {
+  --background: #000000;
+  --foreground: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* Vertical scroll snap — cuộn mượt từng video */
+.video-feed {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+}
+
+.video-snap-item {
+  scroll-snap-stop: always;
+}
+
+/* iOS: scroll-snap-stop: always đôi khi kẹt cuộn — nới trên mobile */
+@media (max-width: 1023px) {
+  .video-snap-item {
+    scroll-snap-stop: normal;
+  }
+}
+
+/* Ẩn scrollbar trên feed (tùy chọn, giống TikTok) */
+.video-feed::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+
+.video-feed {
+  scrollbar-width: none;
+}
+
+/*
+ * Khung 9:16 (dọc): chiều rộng 9 phần, chiều cao 16 phần (TikTok/Reels).
+ * Scale vừa viewport — portrait: thường full chiều ngang; landscape/PC: căn giữa, viền đen.
+ */
+.video-frame-9-16 {
+  aspect-ratio: 9 / 16;
+  width: min(100%, calc(100dvh * 9 / 16));
+  height: auto;
+  max-height: 100dvh;
+  max-width: 100%;
+  touch-action: pan-y;
+}
